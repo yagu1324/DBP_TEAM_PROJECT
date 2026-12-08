@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>주차장 조회 및 추천</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; max-width: 960px; margin: 30px auto; padding: 0 15px; }
+        nav { background: #2c3e50; padding: 12px 20px; border-radius: 6px; margin-bottom: 25px; }
+        nav a { color: #fff; text-decoration: none; margin-right: 20px; font-weight: bold; }
+        nav a.active { color: #f1c40f; }
+        .box { border: 1px solid #ddd; padding: 20px; border-radius: 6px; background: #f9f9f9; margin-bottom: 20px; }
+        .form-row { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        select, button { padding: 8px 12px; font-size: 14px; }
+        button { background: #2980b9; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button.recommend { background: #27ae60; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ccc; padding: 10px; text-align: center; }
+        th { background: #ecf0f1; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <a href="/parking" class="active">1. 주차장 조회·추천</a>
+    <a href="/inout">2. 차량 입·출차</a>
+    <a href="/admin">3. 관리자 통계·알림</a>
+</nav>
+
+<h2>1. 지역별 주차장 현황 조회 및 맞춤 추천</h2>
+
+<div class="box">
+    <form action="/parking" method="get" class="form-row">
+        <label><strong>지역 선택:</strong>
+            <select name="regionCode">
+                <option value="ALL">전체 지역</option>
+                <option th:each="r : ${regions}"
+                        th:value="${r.code}"
+                        th:text="${r.name}"
+                        th:selected="${r.code == selectedRegion}"></option>
+            </select>
+        </label>
+
+        <label>
+            <input type="checkbox" name="evNeed" value="Y" th:checked="${evNeed == 'Y'}">
+            <strong>전기차 충전 필요</strong>
+        </label>
+
+        <button type="submit" name="mode" value="status">현황 조회</button>
+        <button type="submit" name="mode" value="recommend" class="recommend">맞춤 추천 (최대 5곳)</button>
+    </form>
+</div>
+
+<h3 th:text="${mode == 'recommend'} ? '추천 주차장 목록 (혼잡도 낮은 순 최대 5곳)' : '지역별 주차장 현황'"></h3>
+
+<table>
+    <thead>
+    <tr>
+        <th>주차장명</th>
+        <th>총 주차면 수</th>
+        <th>현재 주차 대수</th>
+        <th>남은 면 수</th>
+        <th>혼잡도(%)</th>
+        <th>충전 가능 여부</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:if="${#lists.isEmpty(parkingList)}">
+        <td colspan="6">조건에 맞는 주차장이 없습니다.</td>
+    </tr>
+    <tr th:each="p : ${parkingList}">
+        <td th:text="${p.parkingName}"></td>
+        <td th:text="${p.totalSpaces}"></td>
+        <td th:text="${p.currentCount}"></td>
+        <td th:text="${p.remainSpaces}"></td>
+        <td th:text="${p.congestionRate + '%'}"></td>
+        <td th:text="${p.evAvailable}"></td>
+    </tr>
+    </tbody>
+</table>
+
+</body>
+</html>

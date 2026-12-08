@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>관리자 통계 및 알림</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; max-width: 960px; margin: 30px auto; padding: 0 15px; }
+        nav { background: #2c3e50; padding: 12px 20px; border-radius: 6px; margin-bottom: 25px; }
+        nav a { color: #fff; text-decoration: none; margin-right: 20px; font-weight: bold; }
+        nav a.active { color: #f1c40f; }
+        .section { border: 1px solid #ddd; padding: 20px; border-radius: 6px; margin-bottom: 25px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border: 1px solid #ccc; padding: 9px; text-align: center; }
+        th { background: #ecf0f1; }
+        button { padding: 7px 14px; background: #2980b9; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+        .ok-badge { color: #1e8449; font-weight: bold; font-size: 16px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <a href="/parking">1. 주차장 조회·추천</a>
+    <a href="/inout">2. 차량 입·출차</a>
+    <a href="/admin" class="active">3. 관리자 통계·알림</a>
+</nav>
+
+<h2>3. 관리자 이용 통계 · 데이터 정합성 점검 · 혼잡 경고 이력</h2>
+
+<!-- (1) 기간별 이용 통계 -->
+<div class="section">
+    <h3>① 기간별 주차장 이용 통계</h3>
+    <form action="/admin" method="get">
+        시작일: <input type="date" name="startDate" th:value="${startDate}" required>
+        종료일: <input type="date" name="endDate" th:value="${endDate}" required>
+        <input type="hidden" name="runCheck" th:value="${runCheck}">
+        <button type="submit">통계 조회</button>
+    </form>
+
+    <table>
+        <thead>
+        <tr>
+            <th>주차장명</th>
+            <th>입차 건수</th>
+            <th>평균 체류 시간(분)</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${usageStats}">
+            <td th:text="${s.parkingName}"></td>
+            <td th:text="${s.entryCount} + '건'"></td>
+            <td th:text="${s.avgStayMinutes} + '분'"></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- (2) 주차 대수 정합성 점검 -->
+<div class="section">
+    <h3>② 주차 대수 정합성 점검</h3>
+    <form action="/admin" method="get">
+        <input type="hidden" name="startDate" th:value="${startDate}">
+        <input type="hidden" name="endDate" th:value="${endDate}">
+        <input type="hidden" name="runCheck" value="true">
+        <button type="submit">주차 대수 점검 실행</button>
+    </form>
+
+    <div th:if="${runCheck}">
+        <p th:if="${#lists.isEmpty(mismatchList)}" class="ok-badge">점검 결과: 정상 (모든 주차장의 저장 대수와 미출차 기록 수가 일치합니다.)</p>
+
+        <table th:if="${!#lists.isEmpty(mismatchList)}">
+            <thead>
+            <tr>
+                <th>불일치 주차장명</th>
+                <th>DB 저장 주차 대수</th>
+                <th>미출차 기록 집계 차량 수</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m : ${mismatchList}">
+                <td th:text="${m.parkingName}"></td>
+                <td th:text="${m.dbCount} + '대'"></td>
+                <td th:text="${m.actualCount} + '대'"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- (3) 혼잡 경고 이력 -->
+<div class="section">
+    <h3>③ 혼잡 경고 이력 (최신순)</h3>
+    <table>
+        <thead>
+        <tr>
+            <th>발생 시각</th>
+            <th>주차장명</th>
+            <th>당시 혼잡도(%)</th>
+            <th>경고 내용</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${#lists.isEmpty(alertList)}">
+            <td colspan="4">발생한 혼잡 경고 이력이 없습니다.</td>
+        </tr>
+        <tr th:each="a : ${alertList}">
+            <td th:text="${a.alertTime}"></td>
+            <td th:text="${a.parkingName}"></td>
+            <td th:text="${a.congestionRate + '%'}"></td>
+            <td th:text="${a.message}"></td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+</body>
+</html>

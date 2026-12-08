@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>차량 입·출차 관리</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; max-width: 960px; margin: 30px auto; padding: 0 15px; }
+        nav { background: #2c3e50; padding: 12px 20px; border-radius: 6px; margin-bottom: 25px; }
+        nav a { color: #fff; text-decoration: none; margin-right: 20px; font-weight: bold; }
+        nav a.active { color: #f1c40f; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .box { border: 1px solid #ddd; padding: 20px; border-radius: 6px; background: #f9f9f9; }
+        .field { margin-bottom: 12px; }
+        .field label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input[type="text"], select { width: 95%; padding: 8px; }
+        button { padding: 10px 16px; background: #2980b9; color: #fff; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 15px; }
+        button.exit { background: #e67e22; }
+        .alert-error { background: #fadbd8; color: #922b21; padding: 12px; border-radius: 6px; margin-bottom: 20px; font-weight: bold; }
+        .alert-success { background: #d4efdf; color: #1e8449; padding: 12px; border-radius: 6px; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <a href="/parking">1. 주차장 조회·추천</a>
+    <a href="/inout" class="active">2. 차량 입·출차</a>
+    <a href="/admin">3. 관리자 통계·알림</a>
+</nav>
+
+<h2>2. 차량 입차 및 출차 처리</h2>
+
+<!-- 예외(만차/중복 입차 등) 오류 메시지 영역 -->
+<div th:if="${errorMessage != null}" class="alert-error" th:text="${errorMessage}"></div>
+
+<div class="grid">
+    <!-- 입차 폼 -->
+    <div class="box">
+        <h3>차량 입차</h3>
+        <form action="/inout/entry" method="post">
+            <div class="field">
+                <label>차량번호</label>
+                <input type="text" name="carNumber" placeholder="예: 12가3456" required>
+            </div>
+            <div class="field">
+                <label>차량 종류</label>
+                <select name="carType">
+                    <option value="G">일반 (G)</option>
+                    <option value="E">전기 (E)</option>
+                    <option value="H">하이브리드 (H)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>주차장 선택</label>
+                <select name="parkingId">
+                    <option th:each="p : ${parkings}" th:value="${p.id}" th:text="${p.name}"></option>
+                </select>
+            </div>
+            <div class="field">
+                <label>
+                    <input type="checkbox" name="useCharger" value="Y"> 충전구역 이용 여부
+                </label>
+            </div>
+            <button type="submit">입차 처리</button>
+        </form>
+
+        <!-- 입차 처리 결과 -->
+        <div th:if="${entryResult != null}" class="alert-success">
+            <p th:text="${entryResult.message}"></p>
+            <p><strong>해당 주차장 현재 주차 대수:</strong> <span th:text="${entryResult.currentCount} + '대'"></span></p>
+        </div>
+    </div>
+
+    <!-- 출차 폼 -->
+    <div class="box">
+        <h3>차량 출차</h3>
+        <form action="/inout/exit" method="post">
+            <div class="field">
+                <label>현재 주차 중인 차량 목록</label>
+                <select name="usageId" required>
+                    <option th:each="c : ${activeCars}" th:value="${c.usageId}" th:text="${c.label}"></option>
+                </select>
+            </div>
+            <button type="submit" class="exit">출차 처리 및 요금 계산</button>
+        </form>
+
+        <!-- 출차 처리 결과 -->
+        <div th:if="${exitResult != null}" class="alert-success">
+            <p><strong>출차 처리가 완료되었습니다.</strong></p>
+            <p>체류 시간: <strong th:text="${exitResult.stayMinutes} + '분'"></strong></p>
+            <p>주차 요금: <strong th:text="${#numbers.formatInteger(exitResult.fee, 0, 'COMMA')} + '원'"></strong></p>
+            <p>해당 주차장 현재 주차 대수: <strong th:text="${exitResult.currentCount} + '대'"></strong></p>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
