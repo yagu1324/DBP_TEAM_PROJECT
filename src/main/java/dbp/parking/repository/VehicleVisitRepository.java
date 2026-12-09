@@ -1,6 +1,7 @@
 package dbp.parking.repository;
 
 import dbp.parking.dto.ParkingVisit;
+import dbp.parking.dto.ParkingOption;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -30,6 +31,18 @@ public class VehicleVisitRepository {
                 r.getTimestamp("입차_시간").toLocalDateTime(), exit == null ? null : exit.toLocalDateTime(),
                 r.getObject("체류시간_분", Integer.class), r.getObject("주차요금", Long.class),
                 r.getInt("occupied"), r.getInt("available"));
+    }
+
+    public List<ParkingOption> findParkings(Connection connection) throws SQLException {
+        List<ParkingOption> parkings = new ArrayList<>();
+        String sql = "SELECT 주차장_식별자, 주차장명 FROM 주차장 ORDER BY 주차장_식별자";
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet rows = statement.executeQuery()) {
+            while (rows.next()) {
+                parkings.add(new ParkingOption(rows.getString(1), rows.getString(2)));
+            }
+        }
+        return parkings;
     }
 
     public List<ParkingVisit> activeVisits(Connection connection) throws SQLException {

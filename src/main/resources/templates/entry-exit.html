@@ -32,6 +32,8 @@
 <!-- 예외(만차/중복 입차 등) 오류 메시지 영역 -->
 <div th:if="${errorMessage != null}" class="alert-error" th:text="${errorMessage}"></div>
 
+<p th:if="${listError}" class="alert-error" th:text="${listError}"></p>
+
 <div class="grid">
     <!-- 입차 폼 -->
     <div class="box">
@@ -51,7 +53,7 @@
             </div>
             <div class="field">
                 <label>주차장 선택</label>
-                <select name="parkingId">
+                <select name="parkingId" required>
                     <option th:each="p : ${parkings}" th:value="${p.id}" th:text="${p.name}"></option>
                 </select>
             </div>
@@ -60,13 +62,13 @@
                     <input type="checkbox" name="useCharger" value="Y"> 충전구역 이용 여부
                 </label>
             </div>
-            <button type="submit">입차 처리</button>
+            <button type="submit" th:disabled="${#lists.isEmpty(parkings)}">입차 처리</button>
         </form>
 
         <!-- 입차 처리 결과 -->
         <div th:if="${entryResult != null}" class="alert-success">
-            <p th:text="${entryResult.message}"></p>
-            <p><strong>해당 주차장 현재 주차 대수:</strong> <span th:text="${entryResult.currentCount} + '대'"></span></p>
+            <p th:text="|${entryResult.vehicleNumber} 차량이 ${entryResult.parkingName}에 입차했습니다.|"></p>
+            <p><strong>해당 주차장 현재 주차 대수:</strong> <span th:text="${entryResult.occupied} + '대'"></span></p>
         </div>
     </div>
 
@@ -77,10 +79,10 @@
             <div class="field">
                 <label>현재 주차 중인 차량 목록</label>
                 <select name="usageId" required>
-                    <option th:each="c : ${activeCars}" th:value="${c.usageId}" th:text="${c.label}"></option>
+                    <option th:each="c : ${activeCars}" th:value="${c.visitId}" th:text="|${c.vehicleNumber} · ${c.parkingName} (${#temporals.format(c.enteredAt, 'MM-dd HH:mm')})|"></option>
                 </select>
             </div>
-            <button type="submit" class="exit">출차 처리 및 요금 계산</button>
+            <button type="submit" class="exit" th:disabled="${#lists.isEmpty(activeCars)}">출차 처리 및 요금 계산</button>
         </form>
 
         <!-- 출차 처리 결과 -->
@@ -88,7 +90,7 @@
             <p><strong>출차 처리가 완료되었습니다.</strong></p>
             <p>체류 시간: <strong th:text="${exitResult.stayMinutes} + '분'"></strong></p>
             <p>주차 요금: <strong th:text="${#numbers.formatInteger(exitResult.fee, 0, 'COMMA')} + '원'"></strong></p>
-            <p>해당 주차장 현재 주차 대수: <strong th:text="${exitResult.currentCount} + '대'"></strong></p>
+            <p>해당 주차장 현재 주차 대수: <strong th:text="${exitResult.occupied} + '대'"></strong></p>
         </div>
     </div>
 </div>

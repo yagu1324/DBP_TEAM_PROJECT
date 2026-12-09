@@ -8,7 +8,7 @@
 
 ## 통합 현황 · 2026년 12월 9일
 
-팀 SQL은 테이블·트리거(01), 더미 데이터(03), 프로시저(05) 순서로 준비한다. 부산진구 결과 대조에는 04, 프로시저 수동 실행에는 07을 사용한다. Spring Boot 기본 프로젝트와 화면 3개가 main에 올라와 있다. 화면 컨트롤러에서 실제 서비스를 호출하는 작업은 다음 통합 단계다.
+팀 SQL은 테이블·트리거(01), 더미 데이터(03), 프로시저(05) 순서로 준비한다. 부산진구 결과 대조에는 04, 프로시저 수동 실행에는 07을 사용한다. Spring Boot 기본 프로젝트와 화면 3개가 main에 올라와 있다. 조회·추천 화면은 지역 코드와 충전 조건을 받아 아래 서비스를 호출하고 결과를 같은 표에 표시한다.
 
 ## 역할과 첫 작업
 
@@ -40,13 +40,13 @@
 
 | 기능 | Controller → Service | Repository와 Oracle |
 |---|---|---|
-| 지역 조회 | `ParkingController.list` → `ParkingService.findByRegion` | `ParkingQueryRepository.findByRegion`이 지역 코드를 받아 주차장 목록을 반환 |
-| 추천 | `ParkingController.recommend` → `ParkingProcedureService.recommend` | JDBC `CallableStatement`로 `P_RECOMMEND_PARKING` 호출 |
-| 입차 | `VehicleController.enter` → `VehicleService.enter` | 신규 차량이면 등록 후 이용기록 추가. 차량 수 증가와 80% 경고는 트리거가 처리 |
-| 출차 | `VehicleController.exit` → `VehicleService.exit` | 활성 기록의 출차 시각 갱신. 트리거가 기록한 체류시간·요금과 갱신된 차량 수 조회 |
-| 기간 통계 | `AdminController.statistics` → `ParkingProcedureService.usageStats` | `P_PARKING_USAGE_STATS` 호출 |
-| 정합성 점검 | `AdminController.checkData` → `ParkingProcedureService.checkCounts` | `P_CHECK_PARKING_DATA` 호출. 불일치가 없으면 화면에 정상 표시 |
-| 경고 이력 | `AdminController.alerts` → `AdminService.getCongestionAlerts` | 혼잡알림과 주차장을 연결해 최신순 조회 |
+| 지역 조회 | `ParkingWebController.parkingPage (mode=status)` → `ParkingService.findByRegion` | `ParkingQueryRepository.findByRegion`이 지역 코드를 받아 주차장 목록을 반환 |
+| 추천 | `ParkingWebController.parkingPage (mode=recommend)` → `ParkingProcedureService.recommend` | `ParkingProcedureRepository.recommend` → JDBC `CallableStatement` → `P_RECOMMEND_PARKING` |
+| 입차 | `ParkingWebController.processEntry` → `VehicleService.enter` | 신규 차량이면 등록 후 이용기록 추가. 차량 수 증가와 80% 경고는 트리거가 처리 |
+| 출차 | `ParkingWebController.processExit` → `VehicleService.exit` | 활성 기록의 출차 시각 갱신. 트리거가 기록한 체류시간·요금과 갱신된 차량 수 조회 |
+| 기간 통계 | `ParkingWebController.adminPage` → `ParkingProcedureService.usageStats` | `P_PARKING_USAGE_STATS` 호출 |
+| 정합성 점검 | `ParkingWebController.adminPage` → `ParkingProcedureService.checkCounts` | `P_CHECK_PARKING_DATA` 호출. 불일치가 없으면 화면에 정상 표시 |
+| 경고 이력 | `ParkingWebController.adminPage` → `ParkingAlertService.history` | `ParkingAlertRepository.findLatestFirst`가 혼잡알림과 주차장을 연결해 최신순 조회 |
 
 **Repository 다형성**은 첫 지역 조회로 시연한다. 같은 인터페이스를 JDBC, JdbcTemplate, JPA로 각각 구현하고 Spring 설정에서 구현체를 하나씩 선택한다. 기본값은 `jdbc`이고 `parking.query.repository`를 `jdbc-template` 또는 `jpa`로 설정하면 같은 `ParkingService.findByRegion`이 선택한 구현을 사용한다. 입·출차에서는 같은 JDBC 연결에서 자동 커밋을 끄고 차량 등록, 이용기록 변경, 결과 재조회가 모두 성공하면 커밋한다. 오류가 나면 롤백한다.
 

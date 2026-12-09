@@ -28,6 +28,7 @@ class OracleSeedQueryTests {
     ParkingService service;
     @Autowired DataSource dataSource;
     @Autowired EntityManager entityManager;
+    @Autowired dbp.parking.repository.ParkingRegionRepository regions;
 
     @Test
     void readsBusanjinLotsFromTheTeamSeed() {
@@ -39,7 +40,7 @@ class OracleSeedQueryTests {
         assertThat(lots).extracting(ParkingSummary::chargingAvailable).containsExactly(false, true, false);
         for (ParkingQueryRepository repository : List.of(
                 new JdbcTemplateParkingQueryRepository(dataSource), new JpaParkingQueryRepository(entityManager))) {
-            ParkingService alternate = new ParkingService(repository);
+            ParkingService alternate = new ParkingService(repository, regions);
             for (String region : List.of("R01", "R02", "없는지역")) {
                 assertThat(alternate.findByRegion(region)).usingRecursiveComparison()
                         .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)

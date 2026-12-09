@@ -1,5 +1,10 @@
 package dbp.parking.controller;
 
+import dbp.parking.service.ParkingProcedureService;
+import dbp.parking.service.ParkingService;
+import dbp.parking.service.VehicleService;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -7,10 +12,27 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
-import java.util.Map;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import dbp.parking.service.ParkingAlertService;
 
 @Controller
 public class ParkingWebController {
+
+    private final ParkingService parkingService;
+    private final ParkingProcedureService procedureService;
+
+    private final VehicleService vehicleService;
+    private final ParkingAlertService alertService;
+
+    public ParkingWebController(ParkingService parkingService, ParkingProcedureService procedureService,
+                                VehicleService vehicleService, ParkingAlertService alertService) {
+        this.alertService = alertService;
+        this.vehicleService = vehicleService;
+        this.parkingService = parkingService;
+        this.procedureService = procedureService;
+    }
 
     // 기본 접속 시 화면 1(조회·추천)로 이동
     @GetMapping("/")
@@ -23,50 +45,27 @@ public class ParkingWebController {
     // ==========================================
     @GetMapping("/parking")
     public String parkingPage(
-            @RequestParam(required = false, defaultValue = "ALL") String regionCode,
+            @RequestParam(required = false, defaultValue = "") String regionCode,
             @RequestParam(required = false, defaultValue = "N") String evNeed,
             @RequestParam(required = false, defaultValue = "status") String mode,
             Model model) {
 
-        // 1) 지역 드롭다운 목록 (더미 데이터)
-        var regions = List.of(
-                Map.of("code", "BUSAN_JIN", "name", "부산진구"),
-                Map.of("code", "SASANG", "name", "사상구"),
-                Map.of("code", "HAEUNDAE", "name", "해운대구")
-        );
-
-        // 2) 조회 또는 추천 결과 목록 (TODO: 조장님 DAO/프로시저 결과로 교체)
-        var parkingList = List.of(
-                Map.of(
-                        "parkingName", "동의대 앞 공영주차장",
-                        "totalSpaces", 50,
-                        "currentCount", 15,
-                        "remainSpaces", 35,
-                        "congestionRate", 30.0,
-                        "evAvailable", "가능"
-                ),
-                Map.of(
-                        "parkingName", "서면 제1 공영주차장",
-                        "totalSpaces", 40,
-                        "currentCount", 32,
-                        "remainSpaces", 8,
-                        "congestionRate", 80.0,
-                        "evAvailable", "불가"
-                )
-        );
-
-        if ("recommend".equals(mode) && "Y".equals(evNeed)) {
-            parkingList = parkingList.stream()
-                    .filter(p -> !"불가".equals(p.get("evAvailable")))
-                    .toList();
-        }
-
-        model.addAttribute("regions", regions);
         model.addAttribute("selectedRegion", regionCode);
         model.addAttribute("evNeed", evNeed);
         model.addAttribute("mode", mode);
-        model.addAttribute("parkingList", parkingList);
-
+        model.addAttribute("parkingList", List.of());
+        try {
+            model.addAttribute("regions", parkingService.findRegions());
+            if (!regionCode.isBlank()) {
+                if ("recommend".equals(mode)) {
+                    model.addAttribute("parkingList", procedureService.recommend(regionCode, "Y".equals(evNeed)));
+                } else {
+                    model.addAttribute("parkingList", parkingService.findByRegion(regionCode));
+                }
+            }
+        } catch (DataAccessException ex) {
+            model.addAttribute("errorMessage", "주차장 정보를 불러오지 못했습니다. 잠시 후 다시 조회해 주세요.");
+        }
         return "parking-status";
     }
 
@@ -75,90 +74,74 @@ public class ParkingWebController {
     // ==========================================
     @GetMapping("/inout")
     public String inoutPage(Model model) {
-        loadInoutCommonData(model);
-        return "entry-exit";
-    }
-
-    // 입차 처리
-    @PostMapping("/inout/entry")
-    public String processEntry(
-            @RequestParam String carNumber,
-            @RequestParam String carType,
-            @RequestParam String parkingId,
-            @RequestParam(defaultValue = "N") String useCharger,
-            Model model) {
-
-        loadInoutCommonData(model);
-
-        // TODO: 조장님 입차 INSERT 호출 및 예외(만차/중복입차) 처리
-        if ("FULL".equals(parkingId)) {
-            model.addAttribute("errorMessage", "오류: 해당 주차장은 만차이므로 입차할 수 없습니다.");
-        } else {
-            model.addAttribute("entryResult", Map.of(
-                    "message", carNumber + " (" + carType + ") 입차 처리가 완료되었습니다. (충전구역: " + useCharger + ")",
-                    "currentCount", 16
-            ));
+        try {
+            model.addAttribute("parkings", vehicleService.findParkings());
+            model.addAttribute("activeCars", vehicleService.activeVisits());
+        } catch (DataAccessException ex) {
+            model.addAttribute("listError", "주차장 또는 주차 중인 차량 목록을 불러오지 못했습니다.");
         }
         return "entry-exit";
     }
 
-    // 출차 처리
-    @PostMapping("/inout/exit")
-    public String processExit(
-            @RequestParam Long usageId,
-            Model model) {
-
-        loadInoutCommonData(model);
-
-        // TODO: 조장님 출차 UPDATE 호출 후 체류시간/요금 재조회
-        model.addAttribute("exitResult", Map.of(
-                "stayMinutes", 45,
-                "fee", 2000,
-                "currentCount", 15
-        ));
-        return "entry-exit";
+    @PostMapping("/inout/entry")
+    public String processEntry(@RequestParam String carNumber, @RequestParam String carType,
+                               @RequestParam String parkingId, @RequestParam(defaultValue = "N") String useCharger,
+                               RedirectAttributes result) {
+        try {
+            result.addFlashAttribute("entryResult", vehicleService.enter(carNumber, carType, parkingId,
+                    "Y".equals(useCharger)));
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            result.addFlashAttribute("errorMessage", ex.getMessage());
+        } catch (DataAccessException ex) {
+            result.addFlashAttribute("errorMessage", "입차 처리 중 오류가 발생했습니다. 주차 중인 차량 목록을 확인해 주세요.");
+        }
+        return "redirect:/inout";
     }
 
-    private void loadInoutCommonData(Model model) {
-        model.addAttribute("parkings", List.of(
-                Map.of("id", "P001", "name", "동의대 앞 공영주차장 (여유)"),
-                Map.of("id", "FULL", "name", "서면 제1 공영주차장 (만차 테스트용)")
-        ));
-        model.addAttribute("activeCars", List.of(
-                Map.of("usageId", 101L, "label", "12가3456 - 동의대 앞 공영주차장 (입차: 13:10)"),
-                Map.of("usageId", 102L, "label", "34나7890 - 서면 제1 공영주차장 (입차: 13:40)")
-        ));
+    @PostMapping("/inout/exit")
+    public String processExit(@RequestParam long usageId, RedirectAttributes result) {
+        try {
+            result.addFlashAttribute("exitResult", vehicleService.exit(usageId));
+        } catch (IllegalStateException ex) {
+            result.addFlashAttribute("errorMessage", ex.getMessage());
+        } catch (DataAccessException ex) {
+            result.addFlashAttribute("errorMessage", "출차 처리 중 오류가 발생했습니다. 주차 중인 차량 목록을 확인해 주세요.");
+        }
+        return "redirect:/inout";
     }
 
     // ==========================================
     // 화면 3: 관리자 통계 · 알림
     // ==========================================
     @GetMapping("/admin")
-    public String adminPage(
-            @RequestParam(required = false, defaultValue = "2026-12-01") String startDate,
-            @RequestParam(required = false, defaultValue = "2026-12-09") String endDate,
-            @RequestParam(required = false, defaultValue = "false") boolean runCheck,
-            Model model) {
-
-        model.addAttribute("startDate", startDate);
-        model.addAttribute("endDate", endDate);
-        model.addAttribute("usageStats", List.of(
-                Map.of("parkingName", "동의대 앞 공영주차장", "entryCount", 42, "avgStayMinutes", 55.5),
-                Map.of("parkingName", "서면 제1 공영주차장", "entryCount", 88, "avgStayMinutes", 72.0)
-        ));
-
+    public String adminPage(@RequestParam(required = false) String startDate,
+                            @RequestParam(required = false) String endDate,
+                            @RequestParam(defaultValue = "false") boolean runCheck, Model model) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        String start = startDate == null ? today.withDayOfMonth(1).toString() : startDate;
+        String end = endDate == null ? today.toString() : endDate;
+        model.addAttribute("startDate", start);
+        model.addAttribute("endDate", end);
         model.addAttribute("runCheck", runCheck);
-        if (runCheck) {
-            model.addAttribute("mismatchList", List.of(
-                    Map.of("parkingName", "사상역 환승주차장", "dbCount", 20, "actualCount", 19)
-            ));
+        try {
+            model.addAttribute("usageStats", procedureService.usageStats(LocalDate.parse(start), LocalDate.parse(end)));
+        } catch (DateTimeParseException | IllegalArgumentException ex) {
+            model.addAttribute("statsError", "통계 조회 기간을 확인해 주세요.");
+        } catch (DataAccessException ex) {
+            model.addAttribute("statsError", "이용 통계를 조회하지 못했습니다.");
         }
-
-        model.addAttribute("alertList", List.of(
-                Map.of("alertTime", "2026-12-09 14:20", "parkingName", "서면 제1 공영주차장", "congestionRate", 80.0, "message", "혼잡도 80% 이상 도달 경고"),
-                Map.of("alertTime", "2026-12-08 18:05", "parkingName", "해운대 해변주차장", "congestionRate", 85.0, "message", "혼잡도 80% 이상 도달 경고")
-        ));
-
+        if (runCheck) {
+            try {
+                model.addAttribute("mismatchList", procedureService.checkCounts());
+            } catch (DataAccessException ex) {
+                model.addAttribute("checkError", "주차 대수 점검을 완료하지 못했습니다.");
+            }
+        }
+        try {
+            model.addAttribute("alertList", alertService.history());
+        } catch (DataAccessException ex) {
+            model.addAttribute("alertError", "혼잡 경고 이력을 조회하지 못했습니다.");
+        }
         return "admin";
     }
 }

@@ -1,6 +1,7 @@
 package dbp.parking.service;
 
 import dbp.parking.dto.ParkingVisit;
+import dbp.parking.dto.ParkingOption;
 import dbp.parking.repository.VehicleVisitRepository;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -23,6 +24,14 @@ public class VehicleService {
     public VehicleService(VehicleVisitRepository repository, DataSource dataSource) {
         this.dataSource = dataSource;
         this.repository = repository;
+    }
+
+    public List<ParkingOption> findParkings() {
+        try (Connection connection = dataSource.getConnection()) {
+            return repository.findParkings(connection);
+        } catch (SQLException ex) {
+            throw new DataAccessResourceFailureException("주차장 목록 조회 실패", ex);
+        }
     }
 
     public List<ParkingVisit> activeVisits() {
