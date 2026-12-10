@@ -31,8 +31,8 @@
 <div class="box">
     <form action="/parking" method="get" class="form-row">
         <label><strong>지역 선택:</strong>
-            <select name="regionCode">
-                <option value="ALL">전체 지역</option>
+            <select name="regionCode" required>
+                <option value="">지역을 선택해 주세요</option>
                 <option th:each="r : ${regions}"
                         th:value="${r.code}"
                         th:text="${r.name}"
@@ -52,7 +52,8 @@
 
 <h3 th:text="${mode == 'recommend'} ? '추천 주차장 목록 (혼잡도 낮은 순 최대 5곳)' : '지역별 주차장 현황'"></h3>
 
-<table>
+<p th:if="${errorMessage}" th:text="${errorMessage}" role="alert"></p>
+<table th:if="${selectedRegion != '' and errorMessage == null}">
     <thead>
     <tr>
         <th>주차장명</th>
@@ -69,11 +70,11 @@
     </tr>
     <tr th:each="p : ${parkingList}">
         <td th:text="${p.parkingName}"></td>
-        <td th:text="${p.totalSpaces}"></td>
-        <td th:text="${p.currentCount}"></td>
-        <td th:text="${p.remainSpaces}"></td>
-        <td th:text="${p.congestionRate + '%'}"></td>
-        <td th:text="${p.evAvailable}"></td>
+        <td th:text="${p.capacity}"></td>
+        <td th:text="${p.occupied}"></td>
+        <td th:text="${p.availableSpaces}"></td>
+        <td th:text="${p.congestionPercent + '%'}"></td>
+        <td th:text="${(mode == 'recommend' ? p.availableChargers > 0 : p.chargingAvailable) ? '가능' : '불가'}"></td>
     </tr>
     </tbody>
 </table>

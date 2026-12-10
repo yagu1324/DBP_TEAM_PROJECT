@@ -36,6 +36,7 @@
         <button type="submit">통계 조회</button>
     </form>
 
+    <p th:if="${statsError}" th:text="${statsError}" role="alert"></p>
     <table>
         <thead>
         <tr>
@@ -47,8 +48,8 @@
         <tbody>
         <tr th:each="s : ${usageStats}">
             <td th:text="${s.parkingName}"></td>
-            <td th:text="${s.entryCount} + '건'"></td>
-            <td th:text="${s.avgStayMinutes} + '분'"></td>
+            <td th:text="${s.entries} + '건'"></td>
+            <td th:text="${s.averageStayMinutes == null ? '-' : s.averageStayMinutes + '분'}"></td>
         </tr>
         </tbody>
     </table>
@@ -64,7 +65,8 @@
         <button type="submit">주차 대수 점검 실행</button>
     </form>
 
-    <div th:if="${runCheck}">
+    <p th:if="${checkError}" th:text="${checkError}" role="alert"></p>
+    <div th:if="${runCheck and checkError == null}">
         <p th:if="${#lists.isEmpty(mismatchList)}" class="ok-badge">점검 결과: 정상 (모든 주차장의 저장 대수와 미출차 기록 수가 일치합니다.)</p>
 
         <table th:if="${!#lists.isEmpty(mismatchList)}">
@@ -78,8 +80,8 @@
             <tbody>
             <tr th:each="m : ${mismatchList}">
                 <td th:text="${m.parkingName}"></td>
-                <td th:text="${m.dbCount} + '대'"></td>
-                <td th:text="${m.actualCount} + '대'"></td>
+                <td th:text="${m.storedCount} + '대'"></td>
+                <td th:text="${m.activeRecords} + '대'"></td>
             </tr>
             </tbody>
         </table>
@@ -89,6 +91,7 @@
 <!-- (3) 혼잡 경고 이력 -->
 <div class="section">
     <h3>③ 혼잡 경고 이력 (최신순)</h3>
+    <p th:if="${alertError}" th:text="${alertError}" role="alert"></p>
     <table>
         <thead>
         <tr>
@@ -99,13 +102,13 @@
         </tr>
         </thead>
         <tbody>
-        <tr th:if="${#lists.isEmpty(alertList)}">
+        <tr th:if="${alertError == null and #lists.isEmpty(alertList)}">
             <td colspan="4">발생한 혼잡 경고 이력이 없습니다.</td>
         </tr>
         <tr th:each="a : ${alertList}">
-            <td th:text="${a.alertTime}"></td>
+            <td th:text="${#temporals.format(a.occurredAt, 'yyyy-MM-dd HH:mm:ss')}"></td>
             <td th:text="${a.parkingName}"></td>
-            <td th:text="${a.congestionRate + '%'}"></td>
+            <td th:text="${a.congestionPercent + '%'}"></td>
             <td th:text="${a.message}"></td>
         </tr>
         </tbody>
